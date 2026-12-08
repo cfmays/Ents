@@ -85,6 +85,8 @@ def calendar_tab(request, asg_id, year=None, month=None):
                 if not instance.created_by_id:
                     instance.created_by = request.user
                 instance.save()
+            for entry in formset.deleted_objects:  # rows removed with the Delete button
+                entry.delete()
             if request.POST.get('action') == 'combine':
                 # the combine checkboxes are keyed by form index (so they also work for rows
                 # that were just typed in and saved in this same request, not just old ones)
@@ -225,6 +227,7 @@ def calendar_copy(request, asg_id, year, month):
             (f.cleaned_data['date'], f.cleaned_data.get('animal'), f.cleaned_data['item'], f.cleaned_data.get('behavior_goal'))
             for f in formset.forms
             if f.cleaned_data.get('date') and f.cleaned_data.get('item')
+            and not f.cleaned_data.get('DELETE')
             and (f.cleaned_data['date'].year, f.cleaned_data['date'].month) == (year, month)
         ]
     else:

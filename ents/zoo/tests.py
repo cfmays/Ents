@@ -414,6 +414,21 @@ class KeeperAccessScopingTests(TestCase):
         self.assertEqual(set(merged.item.components.all()), {ball, firehose})
         self.assertTrue(ASGApprovedItem.objects.filter(asg=self.asg, item=merged.item).exists())
 
+    def test_delete_row_removes_the_entry_on_save(self):
+        ball = Enrichment.objects.create(name='Ball')
+        ASGApprovedItem.objects.create(asg=self.asg, item=ball)
+        keep = CalendarEntry.objects.create(asg=self.asg, date='2026-09-03', item=ball)
+        gone = CalendarEntry.objects.create(asg=self.asg, date='2026-09-04', item=ball)
+        self.client.force_login(self.assigned_keeper)
+        self.client.post(reverse('zoo:calendar_tab', args=[self.asg.id]), {
+            'form-TOTAL_FORMS': '3', 'form-INITIAL_FORMS': '2', 'form-MIN_NUM_FORMS': '0', 'form-MAX_NUM_FORMS': '1000',
+            'form-0-id': str(keep.id), 'form-0-date': '2026-09-03', 'form-0-item': str(ball.id),
+            'form-1-id': str(gone.id), 'form-1-date': '2026-09-04', 'form-1-item': str(ball.id), 'form-1-DELETE': 'on',
+            # a half-filled new row that was deleted again: not saved, and no "choose an item" error
+            'form-2-date': '2026-09-05', 'form-2-DELETE': 'on',
+        })
+        self.assertEqual(list(CalendarEntry.objects.all()), [keep])
+
     def test_combined_item_shows_its_components_current_comments(self):
         ball = Enrichment.objects.create(name='Ball', comments='Rinse first')
         firehose = Enrichment.objects.create(name='Firehose', comments='Check seams')

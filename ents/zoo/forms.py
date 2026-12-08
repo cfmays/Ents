@@ -76,7 +76,7 @@ def make_calendar_entry_form(asg, year, month):
 
 def make_calendar_entry_formset(asg, year, month, extra=5):
     form_class = make_calendar_entry_form(asg, year, month)
-    FormSet = modelformset_factory(CalendarEntry, form=form_class, extra=extra, can_delete=False)
+    FormSet = modelformset_factory(CalendarEntry, form=form_class, extra=extra, can_delete=True)
     return FormSet
 
 

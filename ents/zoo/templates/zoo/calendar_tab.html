@@ -20,6 +20,8 @@
   input[name$="-date"] { width: 151px; }
   input.initials-input { width: 45px; }
   .combine-cell { text-align: center; }
+  .row-actions { white-space: nowrap; }
+  .row-actions .btn { padding: 0 0.35rem; font-size: 0.8rem; }
 
   .alert-danger { overflow-wrap: anywhere; }
 
@@ -137,6 +139,7 @@
         <th>IO</th>
         <th>GBS</th>
         <th>Notes</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
@@ -153,9 +156,14 @@
         <td>{{ form.io_score }}</td>
         <td>{{ form.gbs_score }}</td>
         <td>{{ form.notes }}</td>
+        <td class="row-actions">
+          <span style="display:none">{{ form.DELETE }}</span>
+          <button type="button" class="btn btn-outline-secondary insert-row-btn" title="Insert a blank row below this one">Insert</button>
+          <button type="button" class="btn btn-outline-danger delete-row-btn" title="Delete this row (when you click Save changes)">Delete</button>
+        </td>
       </tr>
       {% if form.errors %}
-      <tr class="row-error"><td colspan="{% if has_animals %}10{% else %}9{% endif %}" class="text-danger py-0"><strong>{% for errs in form.errors.values %}{{ errs|join:" " }} {% endfor %}</strong></td></tr>
+      <tr class="row-error"><td colspan="{% if has_animals %}11{% else %}10{% endif %}" class="text-danger py-0"><strong>{% for errs in form.errors.values %}{{ errs|join:" " }} {% endfor %}</strong></td></tr>
       {% endif %}
       {% endfor %}
       <tr id="empty-form-row" style="display:none">
@@ -170,6 +178,11 @@
         <td>{{ formset.empty_form.io_score }}</td>
         <td>{{ formset.empty_form.gbs_score }}</td>
         <td>{{ formset.empty_form.notes }}</td>
+        <td class="row-actions">
+          <span style="display:none">{{ formset.empty_form.DELETE }}</span>
+          <button type="button" class="btn btn-outline-secondary insert-row-btn" title="Insert a blank row below this one">Insert</button>
+          <button type="button" class="btn btn-outline-danger delete-row-btn" title="Delete this row (when you click Save changes)">Delete</button>
+        </td>
       </tr>
     </tbody>
   </table>
@@ -255,12 +268,19 @@
   initScoreSelect2($(".score-select").not("#empty-form-row .score-select"));
   initGoalSelect2($('select[name$="behavior_goal"]').not("#empty-form-row select"));
 
-  function addRow() {
+  // $afterRow: put the new row right below it (otherwise at the bottom)
+  function addRow($afterRow) {
     var totalForms = $("#id_form-TOTAL_FORMS");
     var newIndex = parseInt(totalForms.val(), 10);
     var newRowHtml = $("#empty-form-row").html().split(/__prefix__/g).join(newIndex);
     var $newRow = $("<tr>" + newRowHtml + "</tr>");
-    $newRow.insertBefore("#empty-form-row");
+    if ($afterRow) {
+      // skip past the row's error message, if it has one
+      var $next = $afterRow.next("tr.row-error");
+      $newRow.insertAfter($next.length ? $next : $afterRow);
+    } else {
+      $newRow.insertBefore("#empty-form-row");
+    }
     initItemSelect2($newRow.find(".item-select"));
     initScoreSelect2($newRow.find(".score-select"));
     initGoalSelect2($newRow.find('select[name$="behavior_goal"]'));
@@ -273,11 +293,26 @@
     addRow();
   });
 
+  $("table tbody").on("click", ".insert-row-btn", function () {
+    addRow($(this).closest("tr"));
+  });
+
+  // Delete hides the row and ticks its hidden DELETE box; the entry is removed on Save changes
+  $("table tbody").on("click", ".delete-row-btn", function () {
+    var $row = $(this).closest("tr");
+    $row.find('input[name$="-DELETE"]').prop("checked", true);
+    $row.find(".combine-cell input[type=checkbox]").prop("checked", false);
+    $row.next("tr.row-error").remove();
+    $row.addClass("deleted-row").hide();
+    recomputeCombinable();
+    $("#calendar-form").trigger("change");  // shows the "not saved" note
+  });
+
   // show a row's "+" checkbox as soon as it shares a date (and animal, if this calendar has
   // animal choices) with another row on the page — no need to save first
   function recomputeCombinable() {
     var groups = {};
-    $("table tbody tr").not("#empty-form-row").each(function () {
+    $("table tbody tr").not("#empty-form-row, .deleted-row").each(function () {
       var $row = $(this);
       var date = $row.find('input[name$="-date"]').val();
       var $animal = $row.find('select[name$="-animal"]');
