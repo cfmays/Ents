@@ -70,6 +70,23 @@ class TrainingFlowTests(TestCase):
         self.assertContains(response, 'Target')
         self.assertContains(response, 'Crate')
 
+    def test_maintenance_behaviors_pin_maintenance_behaviors_then_most_scored_first(self):
+        pinned = Behavior.objects.create(name='Maintenance Behaviors', behavior_type='maintenance')
+        busy = Behavior.objects.create(name='Station', behavior_type='maintenance')
+        self.animal.maintenance_behaviors.add(pinned, busy)
+        for day in (1, 2):
+            session = TrainingSession.objects.create(animal=self.animal, date=date(2026, 9, day))
+            BehaviorScore.objects.create(session=session, behavior=busy, score=3)
+        # scores for another animal don't count
+        other = TrainingAnimal.objects.create(name='Other', string=self.string)
+        for day in (1, 2, 3):
+            session = TrainingSession.objects.create(animal=other, date=date(2026, 9, day))
+            BehaviorScore.objects.create(session=session, behavior=self.maintenance_behavior, score=3)
+
+        self.client.force_login(self.keeper)
+        form = self.client.get(reverse('zoo:training_entry', args=[self.animal.id])).context['form']
+        self.assertEqual([f.label for f in form.maintenance_bound_fields()], ['Maintenance Behaviors', 'Station', 'Target'])
+
     def test_training_history_lists_sessions_and_is_open_to_any_keeper(self):
         self.client.post(reverse('zoo:training_entry', args=[self.animal.id]), {'date': '2026-09-15'})  # not logged in: ignored
         self.client.force_login(self.keeper)

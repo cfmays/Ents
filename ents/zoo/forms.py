@@ -2,6 +2,7 @@ import calendar
 from datetime import date
 
 from django import forms
+from django.db.models import Count, Q
 from django.forms import modelformset_factory
 
 from ents.forms import EnrichmentSelect
@@ -124,8 +125,14 @@ class TrainingSessionForm(forms.Form):
         self.fields['reinforcer_2'].queryset = animal.reinforcers.all()
         self.fields['reinforcer_3'].queryset = animal.reinforcers.all()
 
+        # "Maintenance Behaviors" first, then most-scored (for this animal) first, ties A-Z
+        maintenance = animal.maintenance_behaviors.annotate(
+            times_scored=Count('behaviorscore', filter=Q(behaviorscore__session__animal=animal)),
+        )
+        maintenance = sorted(maintenance, key=lambda b: (b.name.lower() != 'maintenance behaviors', -b.times_scored, b.name.lower()))
+
         self.maintenance_fields = []
-        for behavior in animal.maintenance_behaviors.all():
+        for behavior in maintenance:
             field_name = f'behavior_{behavior.id}'
             self.fields[field_name] = forms.TypedChoiceField(
                 choices=[('', '—')] + SCALE_1_5, coerce=int, required=False, label=behavior.name,
